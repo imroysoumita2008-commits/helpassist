@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>HelpAssist</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700;800&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Sans+Devanagari:wght@400;700&display=swap" rel="stylesheet">
+<!--
+  FIREBASE RULES (paste in the Firebase console so people only see their own data)
+  Firestore:  match /users/{uid}/{document=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }
+  Storage:    match /users/{uid}/{allPaths=**} { allow read, write: if request.auth != null && request.auth.uid == uid; }
+  Also enable Email/Password and Google under Authentication, and create a Firestore database and a Storage bucket.
+-->
+<style>
+  :root{--bg:#f2f7f8;--card:#fff;--ink:#16232f;--muted:#5b6b78;--teal:#12a594;--td:#0b7f72;--tint:#dff5f1;--sh:0 6px 20px rgba(31,70,90,.09)}
+  *{box-sizing:border-box}[hidden]{display:none!important}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans","Noto Sans Bengali","Noto Sans Devanagari",system-ui,sans-serif}
+  button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+  :focus-visible{outline:3px solid #f5a623;outline-offset:2px}
+  svg{display:block}
+  .app{width:min(100%,480px);height:100dvh;margin:0 auto;padding:14px 14px 0;display:flex;flex-direction:column}
+  .top{display:flex;align-items:center;gap:10px;flex:none;padding:0 2px 12px}
+  .logo{width:36px;height:36px;border-radius:12px;background:var(--teal);color:#fff;display:grid;place-items:center}
+  .logo svg{width:20px;height:20px}
+  .top p{margin:0;font-weight:800;flex:1}
+  .lang{height:38px;border:0;border-radius:999px;padding:0 12px;background:var(--card);box-shadow:var(--sh);font-weight:700;font-size:14px}
+
+  .auth{width:min(100%,420px);min-height:100dvh;margin:0 auto;padding:24px 18px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+  .auth .top{padding:0}.auth h1{margin:8px 0 0;font-size:26px}
+  .field{height:54px;padding:0 16px;border:0;border-radius:16px;background:var(--card);box-shadow:var(--sh);width:100%}
+  .btn{min-height:52px;border:0;border-radius:16px;font-weight:700;background:var(--teal);color:#fff}
+  .btn.alt{background:var(--tint);color:var(--td)}.btn.ghost{background:var(--card);box-shadow:var(--sh)}
+  .err-line{margin:0;color:#8a2a14;font-size:14px;min-height:20px}
+
+  .voice-area{flex:none;display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:24px;background:var(--card);box-shadow:var(--sh)}
+  .mic-wrap{position:relative;flex:none;width:76px;height:76px;display:grid;place-items:center;border-radius:50%;background:rgba(18,165,148,.14)}
+  .mic-wrap::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--teal);animation:ring 3s ease-out infinite}
+  .paused .mic-wrap{background:rgba(154,168,179,.18)}.paused .mic-wrap::after{animation:none;opacity:0}
+  @keyframes ring{from{transform:scale(.85);opacity:.7}to{transform:scale(1.18);opacity:0}}
+  .mic{position:relative;z-index:1;width:58px;height:58px;border:0;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;box-shadow:0 8px 18px rgba(18,165,148,.35)}
+  .paused .mic{background:#8d9ba6;box-shadow:none}.mic svg{width:26px;height:26px}
+  .voice-text{flex:1;min-width:0}
+  .vs{display:flex;align-items:center;gap:7px;font-weight:800}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--teal)}.paused .dot{background:#9aa8b3}
+  .vc{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .pause{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--tint);color:var(--td);font-weight:700;font-size:13px}
+
+  .chat,.hist{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:16px 2px}
+  .msg{max-width:86%;padding:12px 14px;border-radius:20px;font-size:15px;word-wrap:break-word;white-space:pre-wrap}
+  .msg.bot{align-self:flex-start;background:var(--card);box-shadow:var(--sh);border-bottom-left-radius:6px}
+  .msg.user{align-self:flex-end;background:var(--teal);color:#fff;border-bottom-right-radius:6px}
+  .msg.err{align-self:flex-start;background:#ffe6df;color:#8a2a14;border-bottom-left-radius:6px}
+  .msg img{display:block;max-width:100%;max-height:180px;border-radius:12px}
+  .fchip{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:inherit}
+  .fchip svg{width:22px;height:22px;flex:none}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chips button{min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--tint);color:var(--td);font-weight:700;font-size:14px}
+  .hitem{width:100%;text-align:left;padding:14px 16px;border:0;border-radius:18px;background:var(--card);box-shadow:var(--sh)}
+  .hitem b{display:block}.hitem small{color:var(--muted)}
+  .empty{color:var(--muted);text-align:center;padding:30px 0}
+
+  .composer{flex:none;padding:6px 0 10px}
+  .row{display:flex;align-items:center;gap:6px;padding:6px;border-radius:999px;background:var(--card);box-shadow:var(--sh)}
+  .sb{flex:none;width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center}.sb svg{width:20px;height:20px}
+  .coral{background:#ffe6df;color:#d9482b}.sky{background:#e0edff;color:#2563d4}
+  .row input{flex:1;min-width:0;height:44px;padding:0 8px;border:0;background:transparent;outline:none}
+  .send{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center}.send svg{width:20px;height:20px}
+
+  .nav{flex:none;margin:0 0 max(10px,env(safe-area-inset-bottom));padding:6px;border-radius:26px;background:var(--card);box-shadow:0 10px 30px rgba(31,70,90,.15);display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .nav button{min-height:52px;border:0;border-radius:20px;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px}
+  .nav svg{width:22px;height:22px}.nav .on{background:var(--tint);color:var(--td);font-weight:700}
+  .sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0)}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN / SIGN UP ============ -->
+<main class="auth" id="auth" hidden>
+  <div class="top">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg></div>
+    <p>HelpAssist</p>
+    <select class="lang langSel" aria-label="Language"><option value="en">English</option><option value="bn">বাংলা</option><option value="hi">हिन्दी</option></select>
+  </div>
+  <h1 data-i="welcome"></h1>
+  <input class="field" id="email" type="email" autocomplete="email" data-ph="email" aria-label="Email">
+  <input class="field" id="password" type="password" autocomplete="current-password" data-ph="pass" aria-label="Password">
+  <p class="err-line" id="authErr" role="alert"></p>
+  <button class="btn" id="loginBtn" data-i="login"></button>
+  <button class="btn alt" id="signupBtn" data-i="signup"></button>
+  <button class="btn ghost" id="googleBtn" data-i="google"></button>
+</main>
+
+<!-- ============ APP ============ -->
+<main class="app paused" id="app" hidden>
+  <header class="top">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3"/></svg></div>
+    <p>Accessible Everything</p>
+    <select class="lang langSel" aria-label="Language"><option value="en">English</option><option value="bn">বাংলা</option><option value="hi">हिन्दी</option></select>
+  </header>
+
+  <section class="voice-area" aria-label="Voice">
+    <div class="mic-wrap"><button class="mic" id="micButton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+    <div class="voice-text"><div class="vs"><span class="dot"></span><span id="vs"></span></div><p class="vc" id="vc"></p></div>
+    <button class="pause" id="pauseButton"></button>
+  </section>
+
+  <section class="chat" id="chat" role="log" aria-live="polite"></section>
+  <section class="hist" id="hist" hidden></section>
+
+  <section class="composer" id="composer">
+    <form class="row" id="form">
+      <button class="sb coral" type="button" id="cameraButton" aria-label="Camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <button class="sb sky" type="button" id="uploadButton" aria-label="Upload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12l-8 8a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg></button>
+      <input id="msgInput" type="text" data-ph="ph" autocomplete="off" aria-label="Message">
+      <button class="send" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <input class="sr" type="file" id="fileInput" accept="image/*,.pdf,.txt,.docx" tabindex="-1">
+    <input class="sr" type="file" id="cameraInput" accept="image/*" capture="environment" tabindex="-1">
+  </section>
+
+  <nav class="nav">
+    <button data-view="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span data-i="home"></span></button>
+    <button data-view="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><span data-i="hist"></span></button>
+    <button data-view="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span data-i="newc"></span></button>
+    <button data-view="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/></svg><span data-i="out"></span></button>
+  </nav>
+</main>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import { getFirestore, collection, doc, addDoc, setDoc, getDocs, query, orderBy, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js';
+
+/* ================= YOUR SETTINGS ================= */
+const CFG = {
+  API_BASE: 'https://helpassist-backend.vercel.app',                       // same-origin API on Vercel
+  ELEVENLABS_API_KEY: '',             // unused in browser; keep the key on the backend
+  ELEVENLABS_VOICE_ID: 'JBFqnCBsd6RMkjVDRZzb',
+  FIREBASE: { apiKey: 'AIzaSyDeM2yTlN5u77nbRU9hf7Lkwj7KPynMqPs', authDomain: 'helpassist-da6fe.firebaseapp.com', projectId: 'helpassist-da6fe', storageBucket: 'helpassist-da6fe.firebasestorage.app', messagingSenderId: '129464097576', appId: '1:129464097576:web:28940c279ffa7e68d70e1d' },
+};
+/* ================================================== */
+
+// Per language: speech-to-text code, text-to-speech models (tried in order), browser voice
+const VOICE = {
+  en: { stt: 'en', tts: ['eleven_flash_v2_5'],              bcp: 'en-US' },
+  hi: { stt: 'hi', tts: ['eleven_flash_v2_5'],              bcp: 'hi-IN' },
+  bn: { stt: 'bn', tts: ['eleven_v4', 'eleven_v3'],         bcp: 'bn-BD' },  // Bengali needs the newer models
+};
+
+const T = {
+  en: { welcome:'Sign in to continue', email:'Email', pass:'Password', login:'Log in', signup:'Create account', google:'Continue with Google',
+    listening:'Listening', off:'Mic is off', speak:'Just speak naturally.', tap:'Tap the mic to start.', pause:'Pause', start:'Start',
+    ph:'Type your message', hello:'Hi! Tap the mic and speak, type a message, or add a picture or document.', think:'Thinking…', work:'Working on it…', hear:'Listening to what you said…',
+    desc:'Describe', expl:'Explain simply', readT:'Read text', readA:'Read aloud', pic:'Your picture is ready. What would you like me to do with it?', docr:'Your document is ready. What would you like me to do with it?',
+    home:'Home', hist:'History', newc:'New chat', out:'Sign out', none:'No saved chats yet.', authErr:'Could not sign you in. Check your email and password.',
+    mic:'I can’t use the microphone. Please allow microphone access.', net:'I can’t reach the server. Please try again.', nokey:'Voice is not set up yet. Add the ElevenLabs key.' },
+  bn: { welcome:'চালিয়ে যেতে সাইন ইন করুন', email:'ইমেইল', pass:'পাসওয়ার্ড', login:'লগ ইন', signup:'অ্যাকাউন্ট খুলুন', google:'গুগল দিয়ে চালিয়ে যান',
+    listening:'শুনছি', off:'মাইক বন্ধ', speak:'স্বাভাবিকভাবে কথা বলুন।', tap:'শুরু করতে মাইকে ট্যাপ করুন।', pause:'থামান', start:'শুরু',
+    ph:'আপনার বার্তা লিখুন', hello:'হ্যালো! মাইকে ট্যাপ করে কথা বলুন, বার্তা লিখুন, অথবা ছবি বা ডকুমেন্ট যোগ করুন।', think:'ভাবছি…', work:'কাজ করছি…', hear:'আপনার কথা শুনছি…',
+    desc:'বর্ণনা করুন', expl:'সহজ করে বোঝান', readT:'লেখা পড়ুন', readA:'জোরে পড়ুন', pic:'আপনার ছবি প্রস্তুত। আমি এটি দিয়ে কী করব?', docr:'আপনার ডকুমেন্ট প্রস্তুত। আমি এটি দিয়ে কী করব?',
+    home:'হোম', hist:'ইতিহাস', newc:'নতুন চ্যাট', out:'সাইন আউট', none:'এখনও কোনো চ্যাট সংরক্ষিত নেই।', authErr:'সাইন ইন করা যায়নি। ইমেইল ও পাসওয়ার্ড দেখুন।',
+    mic:'মাইক্রোফোন ব্যবহার করতে পারছি না। অনুগ্রহ করে অনুমতি দিন।', net:'সার্ভারে পৌঁছাতে পারছি না। আবার চেষ্টা করুন।', nokey:'ভয়েস এখনও সেট আপ হয়নি। ElevenLabs কী যোগ করুন।' },
+  hi: { welcome:'जारी रखने के लिए साइन इन करें', email:'ईमेल', pass:'पासवर्ड', login:'लॉग इन', signup:'खाता बनाएँ', google:'Google से जारी रखें',
+    listening:'सुन रहा हूँ', off:'माइक बंद है', speak:'बस सामान्य रूप से बोलिए।', tap:'शुरू करने के लिए माइक दबाएँ।', pause:'रोकें', start:'शुरू',
+    ph:'अपना संदेश लिखें', hello:'नमस्ते! माइक दबाकर बोलिए, संदेश लिखिए, या कोई तस्वीर या दस्तावेज़ जोड़िए।', think:'सोच रहा हूँ…', work:'काम हो रहा है…', hear:'आपकी बात सुन रहा हूँ…',
+    desc:'वर्णन करें', expl:'आसान भाषा में समझाएँ', readT:'लिखा हुआ पढ़ें', readA:'ज़ोर से पढ़ें', pic:'आपकी तस्वीर तैयार है। मैं इसके साथ क्या करूँ?', docr:'आपका दस्तावेज़ तैयार है। मैं इसके साथ क्या करूँ?',
+    home:'होम', hist:'इतिहास', newc:'नई चैट', out:'साइन आउट', none:'अभी कोई चैट सहेजी नहीं गई है।', authErr:'साइन इन नहीं हो सका। ईमेल और पासवर्ड जाँचें।',
+    mic:'मैं माइक्रोफ़ोन का उपयोग नहीं कर पा रहा। कृपया अनुमति दें।', net:'सर्वर तक नहीं पहुँच पा रहा। फिर कोशिश करें।', nokey:'आवाज़ अभी सेट नहीं है। ElevenLabs कुंजी जोड़ें।' },
+};
+
+const $ = (id) => document.getElementById(id);
+const fb = initializeApp(CFG.FIREBASE);
+const auth = getAuth(fb), db = getFirestore(fb), storage = getStorage(fb);
+let user = null, chatId = null, listening = false, busy = false;
+const history = [];
+let lang = localStorage.getItem('lang'); if (!T[lang]) lang = 'en';
+const t = (k) => T[lang][k];
+
+/* ---------- language ---------- */
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i]').forEach((e) => (e.textContent = t(e.dataset.i)));
+  document.querySelectorAll('[data-ph]').forEach((e) => (e.placeholder = t(e.dataset.ph)));
+  document.querySelectorAll('.langSel').forEach((s) => (s.value = lang));
+  voiceUi();
+}
+document.querySelectorAll('.langSel').forEach((s) => s.addEventListener('change', () => {
+  lang = s.value; localStorage.setItem('lang', lang); applyLang();   // AI replies + ElevenLabs follow `lang` on the next request
+}));
+
+/* ---------- login ---------- */
+const authError = (e) => ($('authErr').textContent = e && e.code === 'auth/weak-password' ? 'Password: at least 6 characters.' : t('authErr'));
+const creds = () => [auth, $('email').value.trim(), $('password').value];
+$('loginBtn').onclick = () => signInWithEmailAndPassword(...creds()).catch(authError);
+$('signupBtn').onclick = () => createUserWithEmailAndPassword(...creds()).catch(authError);
+$('googleBtn').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(authError);
+
+onAuthStateChanged(auth, (u) => {
+  user = u;
+  $('auth').hidden = !!u; $('app').hidden = !u;
+  if (u) { newChat(); } else { setListening(false); }
+});
+
+/* ---------- chat + saving to Firebase ---------- */
+const chat = $('chat');
+function addMsg(role, content) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + role;
+  if (typeof content === 'string') el.textContent = content; else el.appendChild(content);
+  chat.appendChild(el); chat.scrollTop = chat.scrollHeight;
+  return el;
+}
+const remember = (role, text) => history.push({ role, content: String(text).slice(0, 1500) });
+
+async function ensureChat(title) {
+  if (chatId) return;
+  const d = await addDoc(collection(db, 'users', user.uid, 'chats'), { title: String(title).slice(0, 40), lang, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  chatId = d.id;
+}
+async function save(m) {                     // never blocks the chat if Firebase is not ready
+  try {
+    await ensureChat(m.text || m.name || 'Chat');
+    await addDoc(collection(db, 'users', user.uid, 'chats', chatId, 'messages'), { ...m, createdAt: serverTimestamp() });
+    await setDoc(doc(db, 'users', user.uid, 'chats', chatId), { updatedAt: serverTimestamp() }, { merge: true });
+  } catch (e) { console.warn('Could not save:', e); }
+}
+function say(role, text) { const el = addMsg(role, text); remember(role === 'user' ? 'user' : 'assistant', text); save({ role, kind: 'text', text }); return el; }
+function botDone(el, text) { el.textContent = text; remember('assistant', text); save({ role: 'bot', kind: 'text', text }); }
+const fail = (m) => addMsg('err', m);
+
+function fileBubble(kind, name, url) {
+  const wrap = document.createElement('div');
+  if (kind === 'image') { const i = document.createElement('img'); i.src = url; i.alt = name; wrap.appendChild(i); }
+  else {
+    const a = document.createElement(url ? 'a' : 'div'); a.className = 'fchip'; if (url) { a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.style.color = 'inherit'; }
+    a.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>';
+    const s = document.createElement('span'); s.textContent = name; a.appendChild(s); wrap.appendChild(a);
+  }
+  return wrap;
+}
+
+function newChat() { chatId = null; history.length = 0; chat.innerHTML = ''; addMsg('bot', t('hello')); showView('home'); }
+
+async function openChat(id) {
+  chat.innerHTML = ''; history.length = 0; chatId = id;
+  const snap = await getDocs(query(collection(db, 'users', user.uid, 'chats', id, 'messages'), orderBy('createdAt', 'asc')));
+  snap.forEach((d) => {
+    const m = d.data();
+    if (m.kind === 'image' || m.kind === 'file') addMsg('user', fileBubble(m.kind, m.name, m.url));
+    else { addMsg(m.role === 'user' ? 'user' : 'bot', m.text); remember(m.role === 'user' ? 'user' : 'assistant', m.text); }
+  });
+  showView('home');
+}
+
+async function loadHistory() {
+  const box = $('hist'); box.innerHTML = '';
+  try {
+    const snap = await getDocs(query(collection(db, 'users', user.uid, 'chats'), orderBy('updatedAt', 'desc')));
+    if (snap.empty) { box.innerHTML = '<p class="empty"></p>'; box.firstChild.textContent = t('none'); return; }
+    snap.forEach((d) => {
+      const c = d.data(), b = document.createElement('button'); b.className = 'hitem';
+      const h = document.createElement('b'); h.textContent = c.title || 'Chat';
+      const s = document.createElement('small'); s.textContent = c.updatedAt ? c.updatedAt.toDate().toLocaleString(lang) : '';
+      b.append(h, s); b.onclick = () => openChat(d.id); box.appendChild(b);
+    });
+  } catch (e) { box.innerHTML = '<p class="empty"></p>'; box.firstChild.textContent = t('none'); }
+}
+
+function showView(v) {
+  const h = v === 'history';
+  chat.hidden = h; $('hist').hidden = !h; $('composer').hidden = h;
+  document.querySelectorAll('.nav button').forEach((b) => b.classList.toggle('on', b.dataset.view === (h ? 'history' : 'home')));
+  if (h) loadHistory();
+}
+document.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => {
+  const v = b.dataset.view;
+  if (v === 'new') newChat(); else if (v === 'out') signOut(auth); else showView(v);
+}));
+
+/* ---------- talking to the backend ---------- */
+async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (user) headers.Authorization = 'Bearer ' + (await user.getIdToken());
+  let res;
+  try { res = await fetch(CFG.API_BASE + path, { ...opts, headers }); } catch (_) { throw new Error(t('net')); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || data.error || t('net'));
+  return data;
+}
+const postJson = (path, body) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, lang }) });
+
+/* ---------- ElevenLabs: speech to text and text to speech ---------- */
+async function transcribe(blob) {
+  const fd = new FormData(); fd.append('file', blob, 'speech.webm'); fd.append('lang', lang);
+  const data = await api('/api/transcribe', { method: 'POST', body: fd });
+  return (data.text || '').trim();
+}
+async function synth(text) {
+  for (const model_id of VOICE[lang].tts) {
+    try {
+      const r = await fetch(CFG.API_BASE + '/api/speak', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: 'Bearer ' + (await user.getIdToken()) } : {}) },
+        body: JSON.stringify({ text, model_id }),
+      });
+      if (r.ok) return await r.blob();
+    } catch (_) {}
+  }
+  return null;
+}
+let curAudio = null, token = 0;
+function stopSpeaking() { token++; if (curAudio) { curAudio.pause(); curAudio = null; } speechSynthesis.cancel(); }
+function play(blob, text) {
+  return new Promise((done) => {
+    if (blob) { const a = (curAudio = new Audio(URL.createObjectURL(blob))); a.onended = a.onerror = () => done(); a.play().catch(done); }
+    else if (text) { const u = new SpeechSynthesisUtterance(text); u.lang = VOICE[lang].bcp; u.onend = u.onerror = () => done(); speechSynthesis.speak(u); }
+    else done();
+  });
+}
+async function speak(text) {
+  const my = ++token; busy = true;
+  const clean = text.replace(/[#*_`|>]/g, ' ').replace(/\s+/g, ' ').trim();
+  const parts = []; let cur = '';
+  for (const s of clean.match(/[^.!?।]+[.!?।]*/g) || [clean]) { if (cur && (cur + s).length > 600) { parts.push(cur); cur = ''; } cur += s; }
+  if (cur) parts.push(cur);
+  for (const p of parts.slice(0, 10)) { if (my !== token) return; await play(await synth(p), p); }
+  if (my === token) busy = false;
+}
+
+/* ---------- microphone: listens, then sends when you stop talking ---------- */
+let stream, actx, analyser, levels, rec, chunks = [], recStart = 0, lastVoice = 0, discard = false;
+async function startMic() {
+  if (!stream) {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = actx.createAnalyser(); analyser.fftSize = 1024;
+    actx.createMediaStreamSource(stream).connect(analyser); levels = new Uint8Array(1024);
+  }
+  if (actx.state === 'suspended') await actx.resume();
+  watch();
+}
+function level() { analyser.getByteTimeDomainData(levels); let s = 0; for (const v of levels) { const x = (v - 128) / 128; s += x * x; } return Math.sqrt(s / levels.length); }
+function watch() {
+  if (!listening) return;
+  if (!busy) {
+    const now = performance.now();
+    if (level() > 0.035) { lastVoice = now; if (!rec) begin(); }
+    else if (rec && now - lastVoice > 1300) rec.stop();
+    if (rec && now - recStart > 30000) rec.stop();
+  }
+  requestAnimationFrame(watch);
+}
+function begin() {
+  discard = false; chunks = []; rec = new MediaRecorder(stream);
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    const blob = new Blob(chunks, { type: rec.mimeType }), short = performance.now() - recStart < 700;
+    rec = null; if (discard || short) return;
+    busy = true; await handleVoice(blob);
+  };
+  rec.start(); recStart = performance.now();
+}
+async function handleVoice(blob) {
+  const wait = addMsg('bot', t('hear'));
+  try {
+    const heard = await transcribe(blob);                       // ElevenLabs Scribe
+    wait.remove();
+    if (!heard) { busy = false; return; }
+    say('user', heard);
+    const w2 = addMsg('bot', t('think'));
+    const r = await postJson('/api/voice-chat', { messages: history.slice(-8) });   // Cloudflare VOICE_MODEL
+    botDone(w2, r.reply);
+    await play(await synth(r.reply), r.reply);                   // ElevenLabs voice
+  } catch (e) { wait.remove(); fail(e.message); }
+  setTimeout(() => (busy = false), 300);
+}
+function voiceUi() {
+  $('vs').textContent = listening ? t('listening') : t('off');
+  $('vc').textContent = listening ? t('speak') : t('tap');
+  $('pauseButton').textContent = listening ? t('pause') : t('start');
+}
+function setListening(on) {
+  listening = on; $('app').classList.toggle('paused', !on); voiceUi();
+  if (on) startMic().catch(() => { fail(t('mic')); setListening(false); });
+  else { stopSpeaking(); busy = false; if (rec) { discard = true; rec.stop(); } }
+}
+$('micButton').onclick = $('pauseButton').onclick = () => setListening(!listening);
+
+/* ---------- pictures and documents ---------- */
+$('cameraButton').onclick = () => $('cameraInput').click();
+$('uploadButton').onclick = () => $('fileInput').click();
+
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise((r) => c.toBlob((b) => r(b || file), 'image/jpeg', 0.85));
+  } catch (_) { return file; }
+}
+async function runTask(file, label, prompt, mode) {
+  say('user', label + ': ' + file.name);
+  const wait = addMsg('bot', t('work'));
+  try {
+    const fd = new FormData();
+    fd.append('file', file.type.startsWith('image/') ? await shrink(file) : file, file.name);
+    fd.append('task', prompt); fd.append('mode', mode); fd.append('lang', lang);
+    const r = await api('/api/file', { method: 'POST', body: fd });    // Cloudflare VISION_MODEL or DOC_MODEL
+    botDone(wait, r.reply);
+    if (mode === 'read') speak(r.reply);
+  } catch (e) { wait.remove(); fail(e.message); }
+}
+function picked(file) {
+  if (!file) return;
+  const isImg = file.type.startsWith('image/'), kind = isImg ? 'image' : 'file';
+  addMsg('user', fileBubble(kind, file.name, isImg ? URL.createObjectURL(file) : null));
+  (async () => {                                                      // keep a copy in Firebase Storage for History
+    try {
+      await ensureChat(file.name);
+      const r = ref(storage, `users/${user.uid}/chats/${chatId}/${Date.now()}_${file.name}`);
+      await uploadBytes(r, file);
+      save({ role: 'user', kind, name: file.name, url: await getDownloadURL(r) });
+    } catch (e) { console.warn('Could not upload:', e); }
+  })();
+
+  const reply = document.createElement('div');
+  reply.append(t(isImg ? 'pic' : 'docr'));
+  const chips = document.createElement('div'); chips.className = 'chips';
+  const tasks = isImg
+    ? [[t('desc'), 'Describe this picture in simple words for someone who cannot see it. Mention people, objects, colours and any text.', 'ask'],
+       [t('expl'), 'Explain what this picture shows in very simple words.', 'ask'],
+       [t('readT'), 'Read out all the text visible in this picture exactly as written. If there is no text, say so.', 'read']]
+    : [[t('readA'), 'Read this document.', 'read'], [t('expl'), 'Explain this document in very simple words.', 'ask']];
+  for (const [label, prompt, mode] of tasks) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+    b.onclick = () => runTask(file, label, prompt, mode); chips.appendChild(b);
+  }
+  reply.appendChild(chips); addMsg('bot', reply);
+}
+$('fileInput').onchange = (e) => { picked(e.target.files[0]); e.target.value = ''; };
+$('cameraInput').onchange = (e) => { picked(e.target.files[0]); e.target.value = ''; };
+
+/* ---------- typed text ---------- */
+$('form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('msgInput').value.trim(); if (!text) return;
+  $('msgInput').value = ''; say('user', text);
+  const wait = addMsg('bot', t('think'));
+  try { botDone(wait, (await postJson('/api/chat', { messages: history.slice(-12) })).reply); }   // Cloudflare TEXT_MODEL
+  catch (err) { wait.remove(); fail(err.message); }
+});
+
+applyLang();
+</script>
+</body>
+</html>
