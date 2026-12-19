@@ -192,10 +192,27 @@ document.querySelectorAll('.langSel').forEach((s) => s.addEventListener('change'
 }));
 
 /* ---------- login ---------- */
-const authError = (e) => ($('authErr').textContent = e && e.code === 'auth/weak-password' ? 'Password: at least 6 characters.' : t('authErr'));
+const authError = (e) => {
+  const messages = {
+    'auth/unauthorized-domain': 'This website is not authorized in Firebase. Add helpassist-frontend.vercel.app in Firebase Console → Authentication → Settings → Authorized domains.',
+    'auth/operation-not-allowed': 'Email/password sign-up is disabled. Enable Email/Password in Firebase Console → Authentication → Sign-in method.',
+    'auth/email-already-in-use': 'An account already exists with this email. Please log in instead.',
+    'auth/invalid-email': 'Please enter a valid email address.',
+    'auth/weak-password': 'Password must contain at least 6 characters.',
+    'auth/missing-password': 'Please enter a password.',
+    'auth/network-request-failed': 'Network error. Check your internet connection and try again.',
+    'auth/too-many-requests': 'Too many attempts. Please wait a little and try again.'
+  };
+  $('authErr').textContent = messages[e?.code] || (t('authErr') + (e?.code ? ' (' + e.code + ')' : ''));
+};
 const creds = () => [auth, $('email').value.trim(), $('password').value];
 $('loginBtn').onclick = () => signInWithEmailAndPassword(...creds()).catch(authError);
-$('signupBtn').onclick = () => createUserWithEmailAndPassword(...creds()).catch(authError);
+$('signupBtn').onclick = () => {
+  const email = $('email').value.trim(), password = $('password').value;
+  if (!email) { $('authErr').textContent = 'Please enter your email address.'; return; }
+  if (password.length < 6) { $('authErr').textContent = 'Password must contain at least 6 characters.'; return; }
+  createUserWithEmailAndPassword(auth, email, password).catch(authError);
+};
 $('googleBtn').onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch(authError);
 
 onAuthStateChanged(auth, (u) => {
