@@ -38,7 +38,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import Response
 from google.auth.transport import requests as g_requests
 from google.oauth2 import id_token
 from pydantic import BaseModel
@@ -244,4 +244,4 @@ async def speak_audio(body: dict, user=Depends(current_user)):
 
 @app.get("/")
 def home():
-    return FileResponse(Path(__file__).with_name("index.html"))
+    return {"ok": True, "service": "HelpAssist API"}
