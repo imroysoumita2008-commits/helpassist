@@ -40,7 +40,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, Response
+from fastapi.responses import FileResponse, Response
 from google.auth.transport import requests as g_requests
 from google.oauth2 import id_token
 from pydantic import BaseModel
