@@ -294,19 +294,16 @@ const postJson = (path, body) => api(path, { method: 'POST', headers: { 'Content
 
 /* ---------- ElevenLabs: speech to text and text to speech ---------- */
 async function transcribe(blob) {
-  if (!CFG.ELEVENLABS_API_KEY) throw new Error(t('nokey'));
-  const fd = new FormData();
-  fd.append('file', blob, 'speech'); fd.append('model_id', 'scribe_v2'); fd.append('language_code', VOICE[lang].stt);
-  const r = await fetch('https://api.elevenlabs.io/v1/speech-to-text', { method: 'POST', headers: { 'xi-api-key': CFG.ELEVENLABS_API_KEY }, body: fd });
-  if (!r.ok) throw new Error(t('net'));
-  return ((await r.json()).text || '').trim();
+  const fd = new FormData(); fd.append('file', blob, 'speech.webm'); fd.append('lang', lang);
+  const data = await api('/api/transcribe', { method: 'POST', body: fd });
+  return (data.text || '').trim();
 }
 async function synth(text) {
-  if (!CFG.ELEVENLABS_API_KEY) return null;
-  for (const model_id of VOICE[lang].tts) {       // Bengali: Eleven v4, then v3
+  for (const model_id of VOICE[lang].tts) {
     try {
-      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${CFG.ELEVENLABS_VOICE_ID}?output_format=mp3_44100_128`, {
-        method: 'POST', headers: { 'xi-api-key': CFG.ELEVENLABS_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text, model_id }),
+      const r = await fetch(CFG.API_BASE + '/api/speak', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(user ? { Authorization: 'Bearer ' + (await user.getIdToken()) } : {}) },
+        body: JSON.stringify({ text, model_id }),
       });
       if (r.ok) return await r.blob();
     } catch (_) {}
