@@ -28,8 +28,6 @@ Put these in a .env file next to this file (or in your host's environment):
   ALLOWED_ORIGINS=*
   ELEVENLABS_API_KEY=
   ELEVENLABS_VOICE_ID=JBFqnCBsd6RMkjVDRZzb
-  ELEVENLABS_API_KEY=
-  ELEVENLABS_VOICE_ID=JBFqnCBsd6RMkjVDRZzb
 """
 import base64
 import os
@@ -243,46 +241,6 @@ async def speak_audio(body: dict, user=Depends(current_user)):
         raise HTTPException(502, "Speech generation failed. Please try again.")
     return Response(content=r.content, media_type="audio/mpeg")
 
-
-# ---------- secure ElevenLabs voice proxy ----------
-ELEVENLABS_KEY = os.environ.get("ELEVENLABS_API_KEY", "")
-ELEVENLABS_VOICE = os.environ.get("ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb")
-
-@app.post("/api/transcribe")
-async def transcribe_audio(file: UploadFile = File(...), lang: str = Form("en"), user=Depends(current_user)):
-    if not ELEVENLABS_KEY:
-        raise HTTPException(503, "Voice transcription is not configured yet.")
-    data = await file.read()
-    if len(data) > MAX_FILE:
-        raise HTTPException(413, "Audio file is too large.")
-    async with httpx.AsyncClient(timeout=90) as client:
-        r = await client.post(
-            "https://api.elevenlabs.io/v1/speech-to-text",
-            headers={"xi-api-key": ELEVENLABS_KEY},
-            files={"file": (file.filename or "speech.webm", data, file.content_type or "audio/webm")},
-            data={"model_id": "scribe_v2", "language_code": {"en": "en", "hi": "hi", "bn": "bn"}.get(lang, "en")},
-        )
-    if r.status_code >= 400:
-        raise HTTPException(502, "Speech transcription failed. Please try again.")
-    return {"text": (r.json().get("text") or "").strip()}
-
-@app.post("/api/speak")
-async def speak_audio(body: dict, user=Depends(current_user)):
-    if not ELEVENLABS_KEY:
-        raise HTTPException(503, "Voice output is not configured yet.")
-    spoken_text = str(body.get("text", ""))[:3000]
-    model_id = str(body.get("model_id", "eleven_flash_v2_5"))
-    if not spoken_text:
-        raise HTTPException(400, "Text is required.")
-    async with httpx.AsyncClient(timeout=90) as client:
-        r = await client.post(
-            f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE}?output_format=mp3_44100_128",
-            headers={"xi-api-key": ELEVENLABS_KEY, "Content-Type": "application/json"},
-            json={"text": spoken_text, "model_id": model_id},
-        )
-    if r.status_code >= 400:
-        raise HTTPException(502, "Speech generation failed. Please try again.")
-    return Response(content=r.content, media_type="audio/mpeg")
 
 @app.get("/")
 def home():
