@@ -136,8 +136,8 @@ import { getStorage, ref, uploadBytes, getDownloadURL } from 'https://www.gstati
 
 /* ================= YOUR SETTINGS ================= */
 const CFG = {
-  API_BASE: '',                       // '' when main.py serves this page; otherwise your backend URL
-  ELEVENLABS_API_KEY: '',             // see the note in the chat about keeping this key safe
+  API_BASE: '',                       // same-origin API on Vercel
+  ELEVENLABS_API_KEY: '',             // unused in browser; keep the key on the backend
   ELEVENLABS_VOICE_ID: 'JBFqnCBsd6RMkjVDRZzb',
   FIREBASE: { apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: '' },
 };
